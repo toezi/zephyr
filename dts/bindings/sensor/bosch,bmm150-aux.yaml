@@ -1,0 +1,29 @@
+# Copyright (c) 2026 David Schoegler
+# SPDX-License-Identifier: Apache-2.0
+
+description: Bosch BMM150 connected to a BMI270 auxiliary I2C interface
+
+compatible: "bosch,bmm150-aux"
+
+include: base.yaml
+
+properties:
+  reg:
+    required: true
+    description: BMM150 7-bit I2C address
+
+  odr:
+    type: int
+    default: 25
+    enum: [25]
+    description: Magnetometer output data rate in Hz for synchronized auxiliary FIFO operation
+
+  preset:
+    type: string
+    default: "regular"
+    enum:
+      - "low-power"
+      - "regular"
+      - "enhanced-regular"
+      - "high-accuracy"
+    description: BMM150 XY and Z repetition preset

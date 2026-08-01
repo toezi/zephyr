@@ -1,0 +1,9 @@
+tests:
+  drivers.sensor.bmi270.stream:
+    platform_allow:
+      - native_sim/native/64
+    tags:
+      - drivers
+      - sensor
+      - bmi270
+      - fifo

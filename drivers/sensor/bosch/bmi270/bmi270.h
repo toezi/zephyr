@@ -19,10 +19,10 @@
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/gpio.h>
 
-#define BMI270_WR_LEN                           32
-#define BMI270_CONFIG_FILE_RETRIES              15
-#define BMI270_CONFIG_FILE_POLL_PERIOD_US       10000
-#define BMI270_INTER_WRITE_DELAY_US             1000
+#define BMI270_WR_LEN                     32
+#define BMI270_CONFIG_FILE_RETRIES        15
+#define BMI270_CONFIG_FILE_POLL_PERIOD_US 10000
+#define BMI270_INTER_WRITE_DELAY_US       1000
 
 #define BMI270_REG_CHIP_ID         0x00
 #define BMI270_REG_ERROR           0x02
@@ -33,6 +33,7 @@
 #define BMI270_REG_SENSORTIME_0    0x18
 #define BMI270_REG_EVENT           0x1B
 #define BMI270_REG_INT_STATUS_0    0x1C
+#define BMI270_REG_INT_STATUS_1    0x1D
 #define BMI270_REG_SC_OUT_0        0x1E
 #define BMI270_REG_WR_GEST_ACT     0x20
 #define BMI270_REG_INTERNAL_STATUS 0x21
@@ -49,6 +50,7 @@
 #define BMI270_REG_FIFO_DOWNS      0x45
 #define BMI270_REG_FIFO_WTM_0      0x46
 #define BMI270_REG_FIFO_CONFIG_0   0x48
+#define BMI270_REG_FIFO_CONFIG_1   0x49
 #define BMI270_REG_SATURATION      0x4A
 #define BMI270_REG_AUX_DEV_ID      0x4B
 #define BMI270_REG_AUX_IF_CONF     0x4C
@@ -80,35 +82,34 @@
 #define BMI270_REG_CMD             0x7E
 #define BMI270_REG_MASK            GENMASK(6, 0)
 
-#define BMI270_ANYMO_1_DURATION_POS	0
-#define BMI270_ANYMO_1_DURATION_MASK	BIT_MASK(12)
-#define BMI270_ANYMO_1_DURATION(n)	((n) << BMI270_ANYMO_1_DURATION_POS)
-#define BMI270_ANYMO_1_SELECT_X		BIT(13)
-#define BMI270_ANYMO_1_SELECT_Y		BIT(14)
-#define BMI270_ANYMO_1_SELECT_Z		BIT(15)
-#define BMI270_ANYMO_1_SELECT_XYZ	(BMI270_ANYMO_1_SELECT_X | \
-					 BMI270_ANYMO_1_SELECT_Y | \
-					 BMI270_ANYMO_1_SELECT_Z)
-#define BMI270_ANYMO_2_THRESHOLD_POS	0
-#define BMI270_ANYMO_2_THRESHOLD_MASK	BIT_MASK(10)
-#define BMI270_ANYMO_2_THRESHOLD(n)	((n) << BMI270_ANYMO_2_THRESHOLD_POS)
-#define BMI270_ANYMO_2_OUT_CONF_POS	11
-#define BMI270_ANYMO_2_OUT_CONF_MASK	(BIT(11) | BIT(12) | BIT(13) | BIT(14))
-#define BMI270_ANYMO_2_ENABLE		BIT(15)
-#define BMI270_ANYMO_2_OUT_CONF_OFF	(0x00 << BMI270_ANYMO_2_OUT_CONF_POS)
-#define BMI270_ANYMO_2_OUT_CONF_BIT_0	(0x01 << BMI270_ANYMO_2_OUT_CONF_POS)
-#define BMI270_ANYMO_2_OUT_CONF_BIT_1	(0x02 << BMI270_ANYMO_2_OUT_CONF_POS)
-#define BMI270_ANYMO_2_OUT_CONF_BIT_2	(0x03 << BMI270_ANYMO_2_OUT_CONF_POS)
-#define BMI270_ANYMO_2_OUT_CONF_BIT_3	(0x04 << BMI270_ANYMO_2_OUT_CONF_POS)
-#define BMI270_ANYMO_2_OUT_CONF_BIT_4	(0x05 << BMI270_ANYMO_2_OUT_CONF_POS)
-#define BMI270_ANYMO_2_OUT_CONF_BIT_5	(0x06 << BMI270_ANYMO_2_OUT_CONF_POS)
-#define BMI270_ANYMO_2_OUT_CONF_BIT_6	(0x07 << BMI270_ANYMO_2_OUT_CONF_POS)
-#define BMI270_ANYMO_2_OUT_CONF_BIT_8	(0x08 << BMI270_ANYMO_2_OUT_CONF_POS)
+#define BMI270_ANYMO_1_DURATION_POS  0
+#define BMI270_ANYMO_1_DURATION_MASK BIT_MASK(12)
+#define BMI270_ANYMO_1_DURATION(n)   ((n) << BMI270_ANYMO_1_DURATION_POS)
+#define BMI270_ANYMO_1_SELECT_X      BIT(13)
+#define BMI270_ANYMO_1_SELECT_Y      BIT(14)
+#define BMI270_ANYMO_1_SELECT_Z      BIT(15)
+#define BMI270_ANYMO_1_SELECT_XYZ                                                                  \
+	(BMI270_ANYMO_1_SELECT_X | BMI270_ANYMO_1_SELECT_Y | BMI270_ANYMO_1_SELECT_Z)
+#define BMI270_ANYMO_2_THRESHOLD_POS  0
+#define BMI270_ANYMO_2_THRESHOLD_MASK BIT_MASK(10)
+#define BMI270_ANYMO_2_THRESHOLD(n)   ((n) << BMI270_ANYMO_2_THRESHOLD_POS)
+#define BMI270_ANYMO_2_OUT_CONF_POS   11
+#define BMI270_ANYMO_2_OUT_CONF_MASK  (BIT(11) | BIT(12) | BIT(13) | BIT(14))
+#define BMI270_ANYMO_2_ENABLE         BIT(15)
+#define BMI270_ANYMO_2_OUT_CONF_OFF   (0x00 << BMI270_ANYMO_2_OUT_CONF_POS)
+#define BMI270_ANYMO_2_OUT_CONF_BIT_0 (0x01 << BMI270_ANYMO_2_OUT_CONF_POS)
+#define BMI270_ANYMO_2_OUT_CONF_BIT_1 (0x02 << BMI270_ANYMO_2_OUT_CONF_POS)
+#define BMI270_ANYMO_2_OUT_CONF_BIT_2 (0x03 << BMI270_ANYMO_2_OUT_CONF_POS)
+#define BMI270_ANYMO_2_OUT_CONF_BIT_3 (0x04 << BMI270_ANYMO_2_OUT_CONF_POS)
+#define BMI270_ANYMO_2_OUT_CONF_BIT_4 (0x05 << BMI270_ANYMO_2_OUT_CONF_POS)
+#define BMI270_ANYMO_2_OUT_CONF_BIT_5 (0x06 << BMI270_ANYMO_2_OUT_CONF_POS)
+#define BMI270_ANYMO_2_OUT_CONF_BIT_6 (0x07 << BMI270_ANYMO_2_OUT_CONF_POS)
+#define BMI270_ANYMO_2_OUT_CONF_BIT_8 (0x08 << BMI270_ANYMO_2_OUT_CONF_POS)
 
-#define BMI270_INT_IO_CTRL_LVL		BIT(1) /* Output level (0 = active low, 1 = active high) */
-#define BMI270_INT_IO_CTRL_OD		BIT(2) /* Open-drain (0 = push-pull, 1 = open-drain)*/
-#define BMI270_INT_IO_CTRL_OUTPUT_EN	BIT(3) /* Output enabled */
-#define BMI270_INT_IO_CTRL_INPUT_EN	BIT(4) /* Input enabled */
+#define BMI270_INT_IO_CTRL_LVL       BIT(1) /* Output level (0 = active low, 1 = active high) */
+#define BMI270_INT_IO_CTRL_OD        BIT(2) /* Open-drain (0 = push-pull, 1 = open-drain)*/
+#define BMI270_INT_IO_CTRL_OUTPUT_EN BIT(3) /* Output enabled */
+#define BMI270_INT_IO_CTRL_INPUT_EN  BIT(4) /* Input enabled */
 
 /* Applies to INT1_MAP_FEAT, INT2_MAP_FEAT, INT_STATUS_0 */
 #define BMI270_INT_MAP_SIG_MOTION        BIT(0)
@@ -119,23 +120,23 @@
 #define BMI270_INT_MAP_NO_MOTION         BIT(5)
 #define BMI270_INT_MAP_ANY_MOTION        BIT(6)
 
-#define BMI270_INT_MAP_DATA_FFULL_INT1		BIT(0)
-#define BMI270_INT_MAP_DATA_FWM_INT1		BIT(1)
-#define BMI270_INT_MAP_DATA_DRDY_INT1		BIT(2)
-#define BMI270_INT_MAP_DATA_ERR_INT1		BIT(3)
-#define BMI270_INT_MAP_DATA_FFULL_INT2		BIT(4)
-#define BMI270_INT_MAP_DATA_FWM_INT2		BIT(5)
-#define BMI270_INT_MAP_DATA_DRDY_INT2		BIT(6)
-#define BMI270_INT_MAP_DATA_ERR_INT2		BIT(7)
+#define BMI270_INT_MAP_DATA_FFULL_INT1 BIT(0)
+#define BMI270_INT_MAP_DATA_FWM_INT1   BIT(1)
+#define BMI270_INT_MAP_DATA_DRDY_INT1  BIT(2)
+#define BMI270_INT_MAP_DATA_ERR_INT1   BIT(3)
+#define BMI270_INT_MAP_DATA_FFULL_INT2 BIT(4)
+#define BMI270_INT_MAP_DATA_FWM_INT2   BIT(5)
+#define BMI270_INT_MAP_DATA_DRDY_INT2  BIT(6)
+#define BMI270_INT_MAP_DATA_ERR_INT2   BIT(7)
 
-#define BMI270_INT_STATUS_ANY_MOTION		BIT(6)
+#define BMI270_INT_STATUS_ANY_MOTION BIT(6)
 
 #define BMI270_CHIP_ID 0x24
 
 #define BMI270_CMD_G_TRIGGER  0x02
 #define BMI270_CMD_USR_GAIN   0x03
 #define BMI270_CMD_NVM_PROG   0xA0
-#define BMI270_CMD_FIFO_FLUSH OxB0
+#define BMI270_CMD_FIFO_FLUSH 0xB0
 #define BMI270_CMD_SOFT_RESET 0xB6
 
 #define BMI270_POWER_ON_TIME                500
@@ -181,6 +182,33 @@
 #define BMI270_PWR_CTRL_GYR_EN  0x02
 #define BMI270_PWR_CTRL_ACC_EN  0x04
 #define BMI270_PWR_CTRL_TEMP_EN 0x08
+
+#define BMI270_STATUS_AUX_BUSY       BIT(2)
+#define BMI270_IF_CONF_AUX_EN        BIT(5)
+#define BMI270_AUX_IF_MANUAL_EN      BIT(7)
+#define BMI270_AUX_IF_MANUAL_BURST_1 0x00
+#define BMI270_AUX_IF_AUTO_BURST_8   0x03
+#define BMI270_AUX_ODR_25_HZ         0x06
+
+#define BMI270_FIFO_HEADER_ACC          0x84
+#define BMI270_FIFO_HEADER_GYR          0x88
+#define BMI270_FIFO_HEADER_GYR_ACC      0x8C
+#define BMI270_FIFO_HEADER_AUX          0x90
+#define BMI270_FIFO_HEADER_AUX_ACC      0x94
+#define BMI270_FIFO_HEADER_AUX_GYR      0x98
+#define BMI270_FIFO_HEADER_ALL          0x9C
+#define BMI270_FIFO_HEADER_SENSOR_TIME  0x44
+#define BMI270_FIFO_HEADER_SKIP         0x40
+#define BMI270_FIFO_HEADER_INPUT_CONFIG 0x48
+#define BMI270_FIFO_HEADER_SAMPLE_DROP  0x50
+#define BMI270_FIFO_HEADER_EMPTY        0x80
+#define BMI270_FIFO_HEADER_MASK         0xFC
+#define BMI270_FIFO_CONFIG_TIME_EN      BIT(1)
+#define BMI270_FIFO_CONFIG_HEADER_EN    BIT(4)
+#define BMI270_FIFO_CONFIG_AUX_EN       BIT(5)
+#define BMI270_FIFO_CONFIG_ACC_EN       BIT(6)
+#define BMI270_FIFO_CONFIG_GYR_EN       BIT(7)
+#define BMI270_FIFO_IMU_PERIOD_NS       625000ULL
 
 #define BMI270_ACC_ODR_MSK      0x0F
 #define BMI270_ACC_ODR_25D32_HZ 0x01
@@ -234,10 +262,10 @@
 #define BMI270_GYR_BWP_OSR2 0x01
 #define BMI270_GYR_BWP_NORM 0x02
 
-#define BMI270_GYR_FILT_NOISE_MSK      0x40
-#define BMI270_GYR_FILT_NOISE_POS      6
-#define BMI270_GYR_FILT_NOISE_PWR      0x00
-#define BMI270_GYR_FILT_NOISE_PERF     0x01
+#define BMI270_GYR_FILT_NOISE_MSK  0x40
+#define BMI270_GYR_FILT_NOISE_POS  6
+#define BMI270_GYR_FILT_NOISE_PWR  0x00
+#define BMI270_GYR_FILT_NOISE_PERF 0x01
 
 #define BMI270_GYR_FILT_MSK      0x80
 #define BMI270_GYR_FILT_POS      7
@@ -256,16 +284,54 @@
 #define BMI270_GYR_OIS_RANGE_250DPS  0x00
 #define BMI270_GYR_OIS_RANGE_2000DPS 0x01
 
-#define BMI270_SET_BITS(reg_data, bitname, data)		  \
-	((reg_data & ~(bitname##_MSK)) | ((data << bitname##_POS) \
-					  & bitname##_MSK))
-#define BMI270_SET_BITS_POS_0(reg_data, bitname, data) \
+#define BMI270_SET_BITS(reg_data, bitname, data)                                                   \
+	((reg_data & ~(bitname##_MSK)) | ((data << bitname##_POS) & bitname##_MSK))
+#define BMI270_SET_BITS_POS_0(reg_data, bitname, data)                                             \
 	((reg_data & ~(bitname##_MSK)) | (data & bitname##_MSK))
+
+struct bmi270_bmm150_trim {
+	int8_t x1;
+	int8_t y1;
+	uint16_t reserved1;
+	uint8_t reserved2;
+	int16_t z4;
+	int8_t x2;
+	int8_t y2;
+	uint16_t reserved3;
+	int16_t z2;
+	uint16_t z1;
+	uint16_t xyz1;
+	int16_t z3;
+	int8_t xy2;
+	uint8_t xy1;
+} __packed;
+
+struct bmi270_time_correlation {
+	uint64_t epoch;
+	uint64_t sensor_anchor;
+	uint64_t system_anchor_ns;
+	uint32_t last_sensor_time;
+	bool valid;
+};
 
 struct bmi270_data {
 	int16_t ax, ay, az, gx, gy, gz;
 	uint8_t acc_range, acc_odr, gyr_odr;
 	uint16_t gyr_range;
+
+	struct bmi270_bmm150_trim bmm150_trim;
+	int32_t mx, my, mz;
+	bool bmm150_ready;
+
+#if CONFIG_BMI270_STREAM
+	const struct device *stream_dev;
+	struct gpio_callback stream_gpio_cb;
+	struct k_work stream_work;
+	struct rtio_iodev_sqe *stream_sqe;
+	atomic_t stream_state;
+	uint64_t stream_timestamp_ns;
+	struct bmi270_time_correlation stream_time;
+#endif
 
 #if CONFIG_BMI270_TRIGGER
 	const struct device *dev;
@@ -317,13 +383,9 @@ union bmi270_bus {
 
 typedef int (*bmi270_bus_check_fn)(const union bmi270_bus *bus);
 typedef int (*bmi270_bus_init_fn)(const union bmi270_bus *bus);
-typedef int (*bmi270_reg_read_fn)(const union bmi270_bus *bus,
-				  uint8_t start,
-				  uint8_t *data,
+typedef int (*bmi270_reg_read_fn)(const union bmi270_bus *bus, uint8_t start, uint8_t *data,
 				  uint16_t len);
-typedef int (*bmi270_reg_write_fn)(const union bmi270_bus *bus,
-				   uint8_t start,
-				   const uint8_t *data,
+typedef int (*bmi270_reg_write_fn)(const union bmi270_bus *bus, uint8_t start, const uint8_t *data,
 				   uint16_t len);
 
 struct bmi270_bus_io {
@@ -337,14 +399,39 @@ struct bmi270_config {
 	union bmi270_bus bus;
 	const struct bmi270_bus_io *bus_io;
 	const struct bmi270_feature_config *feature;
-#if CONFIG_BMI270_TRIGGER
+	bool has_bmm150;
+	uint8_t bmm150_address;
+	uint8_t bmm150_odr;
+	uint8_t bmm150_preset;
+#if CONFIG_BMI270_TRIGGER || CONFIG_BMI270_STREAM
 	struct gpio_dt_spec int1;
 	struct gpio_dt_spec int2;
 #endif
 };
 
+struct bmi270_stream_header {
+	uint64_t base_timestamp_ns;
+	uint16_t fifo_byte_count;
+	uint16_t gyr_range;
+	uint8_t acc_range;
+	uint8_t acc_odr;
+	uint8_t gyr_odr;
+	uint8_t flags;
+	uint8_t reserved;
+	struct bmi270_bmm150_trim bmm150_trim;
+} __packed;
+
+struct bmi270_stream_data {
+	struct bmi270_stream_header header;
+	uint8_t fifo[];
+};
+
+#define BMI270_STREAM_FLAG_FIFO_WATERMARK BIT(0)
+#define BMI270_STREAM_FLAG_FIFO_FULL      BIT(1)
+#define BMI270_STREAM_FLAG_HAS_BMM150     BIT(2)
+
 #if CONFIG_BMI270_BUS_SPI
-#define BMI270_SPI_OPERATION (SPI_WORD_SET(8) | SPI_TRANSFER_MSB)
+#define BMI270_SPI_OPERATION    (SPI_WORD_SET(8) | SPI_TRANSFER_MSB)
 #define BMI270_SPI_ACC_DELAY_US 2
 extern const struct bmi270_bus_io bmi270_bus_io_spi;
 #endif
@@ -355,21 +442,30 @@ extern const struct bmi270_bus_io bmi270_bus_io_i2c;
 
 int bmi270_reg_read(const struct device *dev, uint8_t reg, uint8_t *data, uint16_t length);
 
-int bmi270_reg_write(const struct device *dev, uint8_t reg,
-		     const uint8_t *data, uint16_t length);
+int bmi270_reg_write(const struct device *dev, uint8_t reg, const uint8_t *data, uint16_t length);
 
-int bmi270_reg_write_with_delay(const struct device *dev,
-				uint8_t reg,
-				const uint8_t *data,
-				uint16_t length,
-				uint32_t delay_us);
+int bmi270_reg_write_with_delay(const struct device *dev, uint8_t reg, const uint8_t *data,
+				uint16_t length, uint32_t delay_us);
 
 #ifdef CONFIG_BMI270_TRIGGER
-int bmi270_trigger_set(const struct device *dev,
-		       const struct sensor_trigger *trig,
+int bmi270_trigger_set(const struct device *dev, const struct sensor_trigger *trig,
 		       sensor_trigger_handler_t handler);
 
 int bmi270_init_interrupts(const struct device *dev);
+#endif
+
+int bmi270_bmm150_init(const struct device *dev);
+int bmi270_bmm150_decode(const struct bmi270_bmm150_trim *trim, const uint8_t raw[8],
+			 int32_t sample[3]);
+int bmi270_fifo_validate(const uint8_t *fifo, size_t length, uint16_t *imu_count,
+			 uint16_t *magn_count, uint32_t *sensor_time);
+uint64_t bmi270_sensor_time_correlate(struct bmi270_time_correlation *correlation,
+				      uint32_t sensor_time, uint64_t system_time_ns);
+
+#ifdef CONFIG_BMI270_STREAM
+int bmi270_stream_init(const struct device *dev);
+void bmi270_submit(const struct device *dev, struct rtio_iodev_sqe *iodev_sqe);
+int bmi270_get_decoder(const struct device *dev, const struct sensor_decoder_api **decoder);
 #endif
 
 #endif /* ZEPHYR_DRIVERS_SENSOR_BMI270_BMI270_H_ */

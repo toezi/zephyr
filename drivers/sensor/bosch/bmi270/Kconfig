@@ -50,6 +50,30 @@ endchoice
 config BMI270_TRIGGER
 	bool
 
+config BMI270_STREAM
+	bool "FIFO streaming support"
+	default y
+	depends on SENSOR_ASYNC_API
+	depends on GPIO
+	depends on BMI270_TRIGGER_NONE
+	depends on $(dt_compat_any_has_prop,$(DT_COMPAT_BOSCH_BMI270),irq-gpios)
+	help
+	  Enable asynchronous header-mode FIFO streaming on INT2. Streams may
+	  contain synchronized accelerometer, gyroscope, and auxiliary BMM150
+	  samples.
+
+config BMI270_STREAM_FIFO_MAX_BYTES
+	int "Maximum FIFO read per stream completion"
+	depends on BMI270_STREAM
+	range 64 2048
+	default 512
+
+config BMI270_STREAM_WATERMARK_FRAMES
+	int "FIFO watermark in aligned accel/gyro frames"
+	depends on BMI270_STREAM
+	range 1 64
+	default 2
+
 config BMI270_THREAD_PRIORITY
 	int "Thread priority"
 	depends on BMI270_TRIGGER_OWN_THREAD
