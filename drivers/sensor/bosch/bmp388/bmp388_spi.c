@@ -26,30 +26,39 @@ static int bmp388_reg_read_spi(const union bmp388_bus *bus, uint8_t regaddr, uin
 {
 	int ret;
 
-	if ((size <= 0) || (size > BMP388_SAMPLE_BUFFER_SIZE)) {
+	if (size <= 0) {
 		return -EINVAL;
 	}
 
-	uint8_t buffer[size + 2];
-	const struct spi_buf rxtx_buf = {
-		.buf = &buffer,
-		.len = ARRAY_SIZE(buffer),
+	uint8_t addr;
+	uint8_t tmp[2];
+	const struct spi_buf tx_buf = {
+		.buf = &addr,
+		.len = sizeof(addr),
 	};
-	const struct spi_buf_set rxtx = {
-		.buffers = &rxtx_buf,
+	const struct spi_buf_set tx = {
+		.buffers = &tx_buf,
 		.count = 1
 	};
+	struct spi_buf rx_buf[2];
+	const struct spi_buf_set rx = {
+		.buffers = rx_buf,
+		.count = ARRAY_SIZE(rx_buf)
+	};
 
-	memset(buffer, 0x00, ARRAY_SIZE(buffer));
-	buffer[0] = (regaddr) | 0x80;
+	/* The first two received bytes are the command and dummy response. */
+	rx_buf[0].buf = tmp;
+	rx_buf[0].len = sizeof(tmp);
+	rx_buf[1].buf = buf;
+	rx_buf[1].len = size;
 
-	ret = spi_transceive_dt(&bus->spi, &rxtx, &rxtx);
+	addr = regaddr | 0x80;
+
+	ret = spi_transceive_dt(&bus->spi, &tx, &rx);
 	if (ret) {
 		LOG_DBG("spi_transceive FAIL %d\n", ret);
 		return ret;
 	}
-
-	memcpy(buf, (uint8_t *)&buffer[2], size);
 
 	return 0;
 }
