@@ -464,6 +464,7 @@ uint64_t bmi270_sensor_time_correlate(struct bmi270_time_correlation *correlatio
 
 #ifdef CONFIG_BMI270_STREAM
 int bmi270_stream_init(const struct device *dev);
+int bmi270_stream_stop(const struct device *dev);
 void bmi270_submit(const struct device *dev, struct rtio_iodev_sqe *iodev_sqe);
 int bmi270_get_decoder(const struct device *dev, const struct sensor_decoder_api **decoder);
 #endif

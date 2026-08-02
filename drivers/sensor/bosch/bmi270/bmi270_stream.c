@@ -9,10 +9,7 @@
 #include <errno.h>
 #include <string.h>
 #include <zephyr/drivers/sensor_clock.h>
-#include <zephyr/logging/log.h>
 #include <zephyr/sys/byteorder.h>
-
-LOG_MODULE_DECLARE(bmi270);
 
 enum bmi270_stream_state {
 	BMI270_STREAM_OFF,
@@ -26,7 +23,17 @@ static void stream_complete(const struct device *dev, int result)
 	struct rtio_iodev_sqe *iodev_sqe = data->stream_sqe;
 
 	data->stream_sqe = NULL;
+	if (iodev_sqe != NULL &&
+	    (iodev_sqe->sqe.flags & RTIO_SQE_CANCELED) != 0U && result >= 0) {
+		result = -ECANCELED;
+	}
 	atomic_set(&data->stream_state, result < 0 ? BMI270_STREAM_OFF : BMI270_STREAM_ON);
+	if (result < 0) {
+		const struct bmi270_config *config = dev->config;
+
+		/* Terminal stop/error only; normal watermark completions keep EXTI armed. */
+		(void)gpio_pin_interrupt_configure_dt(&config->int2, GPIO_INT_DISABLE);
+	}
 	if (iodev_sqe == NULL) {
 		return;
 	}
@@ -69,6 +76,10 @@ static void stream_work_handler(struct k_work *work)
 	int ret;
 
 	if (iodev_sqe == NULL) {
+		return;
+	}
+	if ((iodev_sqe->sqe.flags & RTIO_SQE_CANCELED) != 0U) {
+		stream_complete(dev, -ECANCELED);
 		return;
 	}
 	ret = bmi270_reg_read(dev, BMI270_REG_INT_STATUS_0, status, sizeof(status));
@@ -127,12 +138,10 @@ static void stream_work_handler(struct k_work *work)
 static void stream_gpio_callback(const struct device *port, struct gpio_callback *cb, uint32_t pins)
 {
 	struct bmi270_data *data = CONTAINER_OF(cb, struct bmi270_data, stream_gpio_cb);
-	const struct bmi270_config *config = data->stream_dev->config;
 	uint64_t cycles;
 
 	ARG_UNUSED(port);
 	ARG_UNUSED(pins);
-	(void)gpio_pin_interrupt_configure_dt(&config->int2, GPIO_INT_DISABLE);
 	if (sensor_clock_get_cycles(&cycles) == 0) {
 		data->stream_timestamp_ns = sensor_clock_cycles_to_ns(cycles);
 	} else {
@@ -145,7 +154,18 @@ static int stream_configure(const struct device *dev)
 {
 	uint16_t watermark = CONFIG_BMI270_STREAM_WATERMARK_FRAMES * 13U;
 	uint8_t value[2] = {watermark & 0xFFU, watermark >> 8};
-	int ret = bmi270_reg_write(dev, BMI270_REG_FIFO_WTM_0, value, sizeof(value));
+	int ret;
+
+	/* Keep INT2 low while the FIFO is being reset and configured. */
+	value[0] = 0U;
+	ret = bmi270_reg_write(dev, BMI270_REG_INT_MAP_DATA, value, 1);
+	if (ret < 0) {
+		return ret;
+	}
+
+	value[0] = watermark & 0xFFU;
+	value[1] = watermark >> 8;
+	ret = bmi270_reg_write(dev, BMI270_REG_FIFO_WTM_0, value, sizeof(value));
 
 	if (ret < 0) {
 		return ret;
@@ -164,13 +184,22 @@ static int stream_configure(const struct device *dev)
 	if (ret < 0) {
 		return ret;
 	}
-	value[0] = BMI270_INT_MAP_DATA_FWM_INT2 | BMI270_INT_MAP_DATA_FFULL_INT2;
-	ret = bmi270_reg_write(dev, BMI270_REG_INT_MAP_DATA, value, 1);
+	/* Use pulsed/non-latched FIFO interrupts so every watermark can create an edge. */
+	value[0] = 0U;
+	ret = bmi270_reg_write(dev, BMI270_REG_INT_LATCH, value, 1);
 	if (ret < 0) {
 		return ret;
 	}
 	value[0] = BMI270_INT_IO_CTRL_LVL | BMI270_INT_IO_CTRL_OUTPUT_EN;
-	return bmi270_reg_write(dev, BMI270_REG_INT2_IO_CTRL, value, 1);
+	ret = bmi270_reg_write(dev, BMI270_REG_INT2_IO_CTRL, value, 1);
+	if (ret < 0) {
+		return ret;
+	}
+
+	/* Discard partial/stale frames before the first watermark interrupt. */
+	value[0] = BMI270_CMD_FIFO_FLUSH;
+	return bmi270_reg_write_with_delay(dev, BMI270_REG_CMD, value, 1,
+					  BMI270_INTER_WRITE_DELAY_US);
 }
 
 void bmi270_submit(const struct device *dev, struct rtio_iodev_sqe *iodev_sqe)
@@ -180,7 +209,13 @@ void bmi270_submit(const struct device *dev, struct rtio_iodev_sqe *iodev_sqe)
 	struct bmi270_data *data = dev->data;
 	bool fifo_watermark = false;
 	bool fifo_full = false;
+	bool starting;
 	int ret;
+
+	if ((iodev_sqe->sqe.flags & RTIO_SQE_CANCELED) != 0U) {
+		rtio_iodev_sqe_err(iodev_sqe, -ECANCELED);
+		return;
+	}
 
 	if (!read_config->is_streaming || read_config->count == 0U || read_config->count > 2U) {
 		rtio_iodev_sqe_err(iodev_sqe, -EINVAL);
@@ -211,17 +246,53 @@ void bmi270_submit(const struct device *dev, struct rtio_iodev_sqe *iodev_sqe)
 		return;
 	}
 	data->stream_sqe = iodev_sqe;
-	if (atomic_cas(&data->stream_state, BMI270_STREAM_OFF, BMI270_STREAM_ON)) {
+	starting = atomic_cas(&data->stream_state, BMI270_STREAM_OFF, BMI270_STREAM_ON);
+	if (starting) {
 		ret = stream_configure(dev);
 		if (ret < 0) {
 			stream_complete(dev, ret);
 			return;
 		}
+		/* Arm EXTI once for the lifetime of this stream. */
+		ret = gpio_pin_interrupt_configure_dt(&config->int2, GPIO_INT_EDGE_TO_ACTIVE);
+		if (ret < 0) {
+			stream_complete(dev, ret);
+			return;
+		}
+
+		/* Map FIFO events only after INT2 is armed, so the first assertion is an edge. */
+		uint8_t int_map = BMI270_INT_MAP_DATA_FWM_INT2 | BMI270_INT_MAP_DATA_FFULL_INT2;
+		ret = bmi270_reg_write(dev, BMI270_REG_INT_MAP_DATA, &int_map, 1);
+		if (ret < 0) {
+			(void)gpio_pin_interrupt_configure_dt(&config->int2, GPIO_INT_DISABLE);
+			stream_complete(dev, ret);
+			return;
+		}
 	}
-	ret = gpio_pin_interrupt_configure_dt(&config->int2, GPIO_INT_LEVEL_ACTIVE);
-	if (ret < 0) {
-		stream_complete(dev, ret);
+}
+
+int bmi270_stream_stop(const struct device *dev)
+{
+	struct bmi270_data *data = dev->data;
+	const struct bmi270_config *config = dev->config;
+	struct k_work_sync sync;
+	struct rtio_iodev_sqe *iodev_sqe;
+
+	/* Prevent new GPIO callbacks and wait for an in-flight SPI/FIFO transfer. */
+	(void)gpio_pin_interrupt_configure_dt(&config->int2, GPIO_INT_DISABLE);
+	(void)k_work_cancel_sync(&data->stream_work, &sync);
+
+	/* rtio_sqe_cancel() only sets a flag. Complete the active multishot SQE here
+	 * so its consumer is woken and the SQE is released before the next start. */
+	iodev_sqe = data->stream_sqe;
+	if (iodev_sqe != NULL) {
+		iodev_sqe->sqe.flags |= RTIO_SQE_CANCELED;
+		stream_complete(dev, -ECANCELED);
+	} else {
+		atomic_set(&data->stream_state, BMI270_STREAM_OFF);
 	}
+
+	return 0;
 }
 
 int bmi270_stream_init(const struct device *dev)
